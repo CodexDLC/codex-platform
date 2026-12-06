@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 from redis.exceptions import ConnectionError, RedisError, TimeoutError
 
 from codex_platform.redis_service.exceptions import RedisConnectionError, RedisServiceError
+from codex_platform.streams._logging import owned_context
 from codex_platform.streams.codec import decode_stream_payload
 
 log = logging.getLogger(__name__)
@@ -141,7 +142,20 @@ class StreamConsumer:
         """
         try:
             await self.client.xack(self.stream_name, self.group, event_id)
-            log.debug("StreamConsumer | ack id='%s' stream='%s'", event_id, self.stream_name)
+            context = owned_context()
+            if (
+                context is None
+                or context.phase != "ack"
+                or (context.stream, context.group, context.message_id) != (self.stream_name, self.group, event_id)
+            ):
+                log.debug(
+                    "StreamMessageAcknowledged",
+                    extra={
+                        "stream": self.stream_name,
+                        "group": self.group,
+                        "message_id": event_id,
+                    },
+                )
         except (ConnectionError, TimeoutError) as e:
             raise RedisConnectionError(f"Stream ack connection failed: {e}") from e
         except RedisError as e:

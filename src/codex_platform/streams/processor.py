@@ -27,8 +27,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import sys
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, runtime_checkable
+
+from ._logging import DiagnosticContext, current_diagnostic_context, identifier
 
 log = logging.getLogger(__name__)
 
@@ -212,11 +215,37 @@ class StreamProcessor:
 
     async def _process_one(self, message_id: str, data: dict[str, Any]) -> None:
         """Processes a single message. ACKs on success, leaves in PEL on failure."""
+        context = DiagnosticContext(
+            stream=self.stream_name,
+            group=self.group_name,
+            message_id=message_id,
+            event_type=identifier(data.get("type")),
+            correlation_id=identifier(data.get("correlation_id")),
+            owner_task_id=id(asyncio.current_task()),
+            payload_id=id(data),
+            processor_frame_id=id(sys._getframe()),
+        )
+        token = current_diagnostic_context.set(context)
         try:
             if self._callback:
                 await self._callback(data)
+            context.clear_failure()
+            context.phase = "ack"
             await self.storage.ack_event(self.stream_name, self.group_name, message_id)
-            log.debug("StreamProcessor | ack id='%s'", message_id)
+            log.debug("StreamMessageAcknowledged", extra=context.extras())
         except Exception as e:
-            log.error("StreamProcessor | failed to process message id='%s': %s", message_id, e)
+            if not context.is_recorded_failure(e):
+                log.error(
+                    "StreamProcessingFailed",
+                    extra={**context.extras(), "error_type": type(e).__name__},
+                    exc_info=True,
+                )
             # Message stays in PEL (unacknowledged) for recovery
+        finally:
+            context.active = False
+            context.phase = "closed"
+            context.clear_failure()
+            context.owner_task_id = None
+            context.payload_id = None
+            context.processor_frame_id = None
+            current_diagnostic_context.reset(token)

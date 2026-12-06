@@ -5,6 +5,14 @@ Grouped by `Added` · `Changed` · `Deprecated` · `Removed` · `Fixed`.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-06
+
+### Fixed
+- Record one structured Redis Streams acknowledgement per processor ACK while preserving direct consumer and callback ACK diagnostics.
+- Avoid duplicate dispatcher/processor error records while retaining independent callback, ACK and retry scheduling failures, including reused exception instances.
+- Scope delivery diagnostics to the active task, payload and processing phase, and clear them on completion or cancellation.
+- Refresh vulnerable development/documentation lockfile dependencies and pin the Markdown hook to a stable Node LTS release.
+
 ## [0.6.0] - 2026-10-09
 
 ### Added

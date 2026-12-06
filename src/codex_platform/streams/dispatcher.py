@@ -43,6 +43,8 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from ._logging import identifier, owned_context
+
 if TYPE_CHECKING:
     from .router import FilterFunc, HandlerFunc, StreamHandlerSpec, StreamRouter
 
@@ -179,8 +181,22 @@ class StreamDispatcher:
                     log.debug("StreamDispatcher | calling %s for type='%s'", spec.handler.__name__, event_type)
                     await spec.handler(payload)
             except Exception as e:
-                log.error("StreamDispatcher | handler %s failed: %s", spec.handler.__name__, e)
-
+                context = owned_context()
+                if context is not None and (context.phase != "callback" or context.payload_id != id(payload)):
+                    context = None
+                extra = (
+                    context.extras()
+                    if context is not None
+                    else {
+                        "event_type": identifier(event_type),
+                        "correlation_id": identifier(payload.get("correlation_id")),
+                    }
+                )
+                log.error(
+                    "StreamHandlerFailed",
+                    extra={**extra, "handler": spec.handler.__name__, "error_type": type(e).__name__},
+                    exc_info=True,
+                )
                 if self._retry_scheduler:
                     try:
                         await self._retry_scheduler.schedule_retry(
@@ -191,6 +207,12 @@ class StreamDispatcher:
                         log.info("StreamDispatcher | retry scheduled for type='%s'", event_type)
                         return
                     except Exception as retry_err:
-                        log.error("StreamDispatcher | retry scheduling failed: %s", retry_err)
+                        log.error(
+                            "StreamRetrySchedulingFailed",
+                            extra={**extra, "error_type": type(retry_err).__name__},
+                            exc_info=True,
+                        )
 
+                if context is not None:
+                    context.record_failure(e)
                 raise
