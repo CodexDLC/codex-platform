@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "pydantic>=2.0,<3.0",
-    "codex-core>=0.5.0,<0.10.0",
+    "codex-core>=0.5.0,<1.0.0",
 ]
 
 [project.urls]
