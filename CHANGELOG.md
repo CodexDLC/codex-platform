@@ -5,6 +5,11 @@ Grouped by `Added` · `Changed` · `Deprecated` · `Removed` · `Fixed`.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-06
+
+### Changed
+- Allow `codex-core` releases from `0.5.0` through the `0.x` series while preserving the existing minimum API baseline.
+
 ## [0.6.1] - 2026-12-06
 
 ### Fixed

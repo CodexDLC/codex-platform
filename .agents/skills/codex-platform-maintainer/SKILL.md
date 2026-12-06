@@ -9,4 +9,6 @@ This repository publishes the `codex-platform` library. Keep framework-independe
 
 Components are independent optional surfaces: `redis_service` needs Redis, `streams` uses Redis Streams, `workers.arq` needs ARQ, and `messaging` handles notification primitives. `notifications` is deprecated compatibility code; new behavior belongs in `messaging` and compatibility changes need explicit tests.
 
+For internal Codex library version bounds, follow the [canonical internal Python library dependency policy](https://github.com/CodexDLC/codex-docs/blob/main/docs/ecosystem/version-policy.md#internal-python-library-dependencies).
+
 The canonical consumer skill lives in `src/codex_platform/agent_skills/resources/`. Treat its installed copies in other projects as managed output. When changing installer behavior, exercise install, update, delete, and status in a temporary consumer directory and inspect wheel and sdist payloads. Run focused tests and configured lint/types for affected code. Follow the root `AGENTS.md` for repository-wide maintenance requirements.
